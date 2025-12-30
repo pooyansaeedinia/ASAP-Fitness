@@ -1,7 +1,7 @@
 from django.db import models
 import random
 from django.core.validators import MaxValueValidator, MinValueValidator
-
+from django.utils import timezone
 # Create your models here.
 
 class Category(models.Model):
@@ -50,17 +50,20 @@ class Product(models.Model):
         )
     
     gender = models.CharField(choices=GENDER_CHOICES, default="unisex")
+    Category = models.ForeignKey(Category, on_delete=models.CASCADE)
+    side_category = models.ForeignKey(SideCategory, on_delete=models.CASCADE)
     price = models.IntegerField()
     rating = models.IntegerField(default=0)
     short_description = models.TextField()
     description = models.TextField()
     SizeGuide = models.ForeignKey(SizeGuide, on_delete=models.SET_NULL, null=True)
 
-    # @property
-    # def final_price(self):
-    #     if hasattr(self, "discount") and self.discount.is_active:
-    #         return self.discount.new_price
-    #     return self.price
+    @property
+    def final_price(self):
+        if hasattr(self, "discounts") and self.discounts.is_active:
+            new_price = self.price * (100 - self.discounts.persentage) / 100
+            return new_price
+        return self.price
 
     def save(self, *args, **kwargs):
         if not self.code:
@@ -74,11 +77,11 @@ class Product(models.Model):
 
 class Sizes(models.Model):
     SIZE_CHOICES = (
-        ("S",),
-        ("M",),
-        ("L",),
-        ("XL",),
-        ("XXL",),
+        ("S","S"),
+        ("M","M"),
+        ("L","L"),
+        ("XL","XL"),
+        ("XXL","XXL"),
         )
     title = models.CharField(choices=SIZE_CHOICES)
 
@@ -155,8 +158,34 @@ class Comments(models.Model):
     rating = models.PositiveIntegerField(default=0,validators=[MaxValueValidator(5),MinValueValidator(0)])
     created_at = models.DateTimeField(auto_now_add=True)
 
-    class Meta:
-        unique_together = ('product', 'user')
+    # class Meta:
+    #     unique_together = ('product', 'user')
 
     def __str__(self):
         return self.comment
+    
+
+class Discounted(models.Model):
+    product = models.ForeignKey(Product, blank=True, related_name='discounts', on_delete=models.CASCADE)
+    active = models.BooleanField(default=True)
+    start_date = models.DateTimeField(null=True, blank=True)
+    end_date = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    persentage = models.IntegerField(validators=[MinValueValidator(1), MaxValueValidator(100)], null=True, blank=True, default=1)
+
+    class Meta:
+        verbose_name = 'Discount'
+        verbose_name_plural = 'Discounts'
+
+    def __str__(self):
+        return self.product.title
+
+    def is_active(self):
+        now = timezone.now()
+        if not self.active:
+            return False
+        if self.start_date and now < self.start_date:
+            return False
+        if self.end_date and now > self.end_date:
+            return False
+        return True
