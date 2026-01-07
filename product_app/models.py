@@ -28,7 +28,7 @@ def generate_unique_code():
 
 
 class SizeGuide(models.Model):
-    title = models.CharField
+    title = models.CharField()
     size_guide = models.ImageField(upload_to='images/size_guide/')
 
     def __str__(self):
@@ -126,7 +126,6 @@ class MaterialImages(models.Model):
 
 class MatrialFeature(models.Model):
     title = models.CharField()
-    description = models.TextField()
 
     def __str__(self):
         return self.title  
